@@ -14,7 +14,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
 
 # ---- run ----
 # Minimal static base with CA certificates and time zone data, running as a
-# non-root user (spec section 9).
+# non-root user.
 FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=build /out/npm-sync /npm-sync
 USER nonroot:nonroot

@@ -1,5 +1,5 @@
 // Package npm is a client for the Nginx Proxy Manager admin API, with the
-// retry rules of spec 4.7 and 4.8.
+// re-login and retry rules described in HOW-IT-WORKS.md.
 package npm
 
 import (
@@ -57,7 +57,7 @@ type Client struct {
 	log      *slog.Logger
 
 	// Backoff lists the waits between attempts; its length + 1 is the
-	// number of attempts (spec 4.8: 3 attempts, 1 s then 2 s).
+	// number of attempts (3 attempts, 1 s then 2 s).
 	Backoff []time.Duration
 	// Jitter is the maximum random fraction added to each wait.
 	Jitter float64
@@ -183,7 +183,7 @@ func errorMessage(body []byte) string {
 	return s
 }
 
-// IsTransient reports whether err is worth retrying (spec 4.8): connection
+// IsTransient reports whether err is worth retrying: connection
 // refused or reset, timeouts, and HTTP 502, 503 and 504.
 func IsTransient(err error) bool {
 	if err == nil {
@@ -206,7 +206,7 @@ func IsTransient(err error) bool {
 	return errors.Is(err, context.DeadlineExceeded)
 }
 
-// do sends an authenticated request, re-logging in once on 401 (spec 4.7).
+// do sends an authenticated request, re-logging in once on 401.
 func (c *Client) do(ctx context.Context, r request) (*response, error) {
 	r.auth = true
 	resp, err := c.send(ctx, r)
@@ -280,7 +280,7 @@ func (c *Client) sendJSON(ctx context.Context, method, path string, payload, out
 }
 
 // deleteObject sends a DELETE. A 404 on a retry counts as success, because
-// the first attempt already deleted the object (spec 4.8).
+// the first attempt already deleted the object.
 func (c *Client) deleteObject(ctx context.Context, path string) error {
 	return c.retry(ctx, "DELETE "+path, func(attempt int) error {
 		_, err := c.do(ctx, request{method: http.MethodDelete, path: path})
@@ -293,7 +293,7 @@ func (c *Client) deleteObject(ctx context.Context, path string) error {
 
 // create POSTs a new object. A create is never repeated blindly: after a
 // transient failure, find is called first and, if the object exists, the
-// create counts as successful (spec 4.8).
+// create counts as successful.
 func (c *Client) create(ctx context.Context, path string, payload any, out any, find func(ctx context.Context) (json.RawMessage, bool, error)) error {
 	body, err := json.Marshal(payload)
 	if err != nil {
@@ -490,7 +490,7 @@ func (c *Client) UploadCertificate(ctx context.Context, id int, files CertFiles)
 }
 
 // DownloadCertificate downloads a Let's Encrypt certificate's files. The zip
-// is read in memory and never written to disk (spec 4.2.1).
+// is read in memory and never written to disk.
 func (c *Client) DownloadCertificate(ctx context.Context, id int) (CertFiles, error) {
 	path := fmt.Sprintf("/api/nginx/certificates/%d/download", id)
 	var files CertFiles

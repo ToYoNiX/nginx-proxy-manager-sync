@@ -1,6 +1,6 @@
 //go:build integration
 
-// Integration test against two real NPM instances (spec 10.4). Run it with
+// Integration test against two real NPM instances. Run it with
 // test/integration/run.sh, which starts them with docker compose.
 package integration
 

@@ -29,7 +29,7 @@ func (v Version) Less(o Version) bool {
 }
 
 // MinCertificateVersion is the first NPM release with the certificate
-// download endpoint (spec 4.9).
+// download endpoint.
 var MinCertificateVersion = Version{Major: 2, Minor: 9, Revision: 9}
 
 // Certificate providers.
@@ -179,7 +179,7 @@ func IntField(m map[string]any, key string) int {
 }
 
 // CertFiles holds certificate files in memory. Call Wipe when done so the
-// private key does not linger longer than needed (spec section 9).
+// private key does not linger longer than needed.
 type CertFiles struct {
 	Certificate []byte
 	Chain       []byte

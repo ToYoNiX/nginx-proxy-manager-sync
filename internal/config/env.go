@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// envSource looks up environment variables, resolving <NAME>_FILE (spec 6.2).
+// envSource looks up environment variables, resolving <NAME>_FILE.
 type envSource struct {
 	vars map[string]string
 }
@@ -245,7 +245,7 @@ func applyBackupEnv(cfg *Config, e *envSource) error {
 }
 
 // applyAccessListEnv applies ACCESSLIST<n>_NAME and
-// ACCESSLIST<n>_USER<m>_USERNAME / _PASSWORD (spec 4.4).
+// ACCESSLIST<n>_USER<m>_USERNAME / _PASSWORD.
 func applyAccessListEnv(cfg *Config, e *envSource) error {
 	ns, err := e.indices(accessListVarRE, "ACCESSLIST")
 	if err != nil {

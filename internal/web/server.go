@@ -1,4 +1,4 @@
-// Package web serves the web UI and HTTP API (spec section 7).
+// Package web serves the web UI and HTTP API.
 package web
 
 import (
@@ -53,7 +53,7 @@ func New(cfg *config.Config, sched Scheduler, logs *logging.Buffer, metrics *Met
 }
 
 // Handler returns the HTTP handler. Basic auth, if configured, protects the
-// UI and /api/*, but not /healthz, /readyz or /metrics (spec 7.2).
+// UI and /api/*, but not /healthz, /readyz or /metrics.
 func (s *Server) Handler() http.Handler {
 	protected := http.NewServeMux()
 	protected.HandleFunc("GET /api/v1/status", s.status)
@@ -221,7 +221,7 @@ func (s *Server) logsClear(w http.ResponseWriter, _ *http.Request) {
 }
 
 // readyz answers 200 if the last run succeeded for every backup, otherwise
-// 503, also before the first run finishes (spec 7.2).
+// 503, also before the first run finishes.
 func (s *Server) readyz(w http.ResponseWriter, _ *http.Request) {
 	last := s.sched.Last()
 	switch {

@@ -1,5 +1,5 @@
 // Package config loads, merges and validates npm-sync's configuration
-// (spec section 6): a YAML file, overridden by environment variables, each of
+// from a YAML file, overridden by environment variables, each of
 // which may also be given as <NAME>_FILE for Docker secrets.
 package config
 
@@ -157,7 +157,7 @@ func decodeYAML(data []byte, cfg *Config) error {
 }
 
 // Validate checks the configuration and returns a message that names the
-// first problem found (spec 6.3).
+// first problem found.
 func (c *Config) Validate() error {
 	var problems []string
 	add := func(format string, args ...any) { problems = append(problems, fmt.Sprintf(format, args...)) }
@@ -265,7 +265,7 @@ func isFeature(name string) bool {
 }
 
 // FeatureEnabled reports whether a feature is switched on for backup i,
-// taking the per-backup override into account (spec section 3).
+// taking the per-backup override into account.
 func (c *Config) FeatureEnabled(i int, feature string) bool {
 	if v, ok := c.Backups[i].Features[feature]; ok {
 		return v
@@ -277,7 +277,7 @@ func (c *Config) FeatureEnabled(i int, feature string) bool {
 }
 
 // ExcludePatterns returns the global and per-backup patterns for backup i,
-// combined (spec 3.2).
+// combined.
 func (c *Config) ExcludePatterns(i int) []string {
 	out := make([]string, 0, len(c.ExcludeDomains)+len(c.Backups[i].ExcludeDomains))
 	out = append(out, c.ExcludeDomains...)
