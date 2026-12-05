@@ -13,7 +13,7 @@ import (
 const TypeAccessList = "access list"
 
 // PasswordHint computes NPM's hint for a password: its first character
-// followed by one * for each remaining character (spec 4.4). NPM computes it
+// followed by one * for each remaining character. NPM computes it
 // in JavaScript, so characters and length are counted in UTF-16 code units.
 func PasswordHint(password string) string {
 	if password == "" {
@@ -68,10 +68,10 @@ type ALPlan struct {
 }
 
 // PasswordsResent is the reason given for updating an access list whose
-// only possible difference is its passwords (spec 4.4).
+// only possible difference is its passwords.
 const PasswordsResent = "passwords sent again: NPM does not expose them, so a change cannot be detected"
 
-// PlanAccessLists plans access lists for one backup (spec 4.4). passwords
+// PlanAccessLists plans access lists for one backup. passwords
 // maps list name to username to password. Every configured password is sent
 // on every run, so a list with users is always updated.
 func PlanAccessLists(master, backup []npm.AccessList, passwords map[string]map[string]string) ALPlan {
@@ -172,7 +172,7 @@ func hasUser(l npm.AccessList, user string) bool {
 }
 
 // passwordProblem checks that every user of the master list has a configured
-// password whose hint matches the master's (spec 4.4).
+// password whose hint matches the master's.
 func passwordProblem(m npm.AccessList, configured map[string]string) string {
 	for _, it := range m.Items {
 		pw, ok := configured[it.Username]

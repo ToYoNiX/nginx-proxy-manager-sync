@@ -1,4 +1,4 @@
-// Package logging sets up log/slog (spec section 8): a console format that
+// Package logging sets up log/slog: a console format that
 // is coloured on a terminal and plain otherwise, or JSON. Output is
 // unbuffered so that docker logs shows it immediately.
 package logging
@@ -247,7 +247,7 @@ type Entry struct {
 	Line string `json:"line"`
 }
 
-// Buffer keeps the most recent log lines in memory (spec 7.1).
+// Buffer keeps the most recent log lines in memory.
 type Buffer struct {
 	mu      sync.Mutex
 	entries []Entry

@@ -7,7 +7,7 @@ import (
 // Action is what happened (or, in a dry run, would happen) to one object.
 type Action string
 
-// Actions shown in logs, the status API and the UI (spec 7.1).
+// Actions shown in logs, the status API and the UI.
 const (
 	ActionCreated   Action = "created"
 	ActionUpdated   Action = "updated"
@@ -35,7 +35,7 @@ type ObjectResult struct {
 	Action  Action `json:"action"`
 	Message string `json:"message,omitempty"`
 	// Failed marks a skipped object whose reason is reported as an error,
-	// such as a host whose access list cannot be synced (spec 7.2).
+	// such as a host whose access list cannot be synced.
 	Failed bool `json:"failed,omitempty"`
 	// DryRun is set when Action is what would have happened.
 	DryRun bool `json:"dryRun,omitempty"`
@@ -44,7 +44,7 @@ type ObjectResult struct {
 	LastCopied *time.Time `json:"lastCopied,omitempty"`
 }
 
-// IsError reports whether the object counts against readiness (spec 7.2).
+// IsError reports whether the object counts against readiness.
 func (o ObjectResult) IsError() bool { return o.Action == ActionError || o.Failed }
 
 // BackupResult is the outcome of one run for one backup.
@@ -59,7 +59,7 @@ type BackupResult struct {
 }
 
 // Succeeded reports whether the run succeeded for this backup: it was not
-// aborted and no object ended in state error (spec 7.2).
+// aborted and no object ended in state error.
 func (b *BackupResult) Succeeded() bool {
 	if b.Aborted || b.Error != "" {
 		return false

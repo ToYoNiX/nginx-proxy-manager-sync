@@ -1,4 +1,4 @@
-# Two real NPM instances for integration testing (spec 10.4).
+# Two real NPM instances for integration testing.
 # Admin APIs are published on 127.0.0.1:18181 (master) and 127.0.0.1:18182 (backup).
 services:
   npm-master:

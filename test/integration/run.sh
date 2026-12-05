@@ -1,6 +1,6 @@
 #!/bin/sh
 # Starts two real NPM instances, seeds the master, runs npm-sync once and
-# checks that the backup matches (spec 10.4). Needs docker compose and Go.
+# checks that the backup matches. Needs docker compose and Go.
 set -eu
 cd "$(dirname "$0")"
 project=npmsynctest

@@ -1,5 +1,5 @@
 // Package scheduler starts sync runs from cron, on start and on demand,
-// with only one run at a time (spec section 5).
+// with only one run at a time.
 package scheduler
 
 import (

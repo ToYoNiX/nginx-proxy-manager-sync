@@ -2,7 +2,7 @@
 //
 // Planning (certs.go, hosts.go) is pure: master state + backup state ->
 // actions. This file executes the plan against the NPM API and records the
-// result of every object (spec section 4).
+// result of every object.
 package sync
 
 import (
@@ -245,7 +245,7 @@ func (r *backupRun) sync(ctx context.Context) error {
 	}
 	r.c = c
 
-	// Version (spec 4.9).
+	// Version.
 	v, err := c.Version(ctx)
 	if err != nil {
 		return r.abort("reading version: %v", err)
@@ -321,7 +321,7 @@ func (r *backupRun) sync(ctx context.Context) error {
 		env.DefaultAccessListProblem = "access list sync (accessLists) is switched off"
 	}
 
-	// Safety checks (spec 4.6), before anything is written.
+	// Safety checks, before anything is written.
 	prePlan := map[*HostSpec][]HostAction{}
 	deletes := 0
 	for _, spec := range hostSpecs {
@@ -343,7 +343,7 @@ func (r *backupRun) sync(ctx context.Context) error {
 		return r.abort("safety check: this run would delete %d objects, more than maxDeletes (%d); raise maxDeletes for one run or check the plan with a dry run first", deletes, cfg.MaxDeletes)
 	}
 
-	// Certificates (spec 4.2).
+	// Certificates.
 	for _, k := range certPlan.Kept {
 		r.record(k)
 	}
@@ -361,14 +361,14 @@ func (r *backupRun) sync(ctx context.Context) error {
 	}
 	env.CertMap = certMap
 
-	// Access lists (spec 4.4).
+	// Access lists.
 	if r.alOn {
 		if err := r.syncAccessLists(ctx, alPlan, env); err != nil {
 			return r.abort("%v", err)
 		}
 	}
 
-	// Hosts: delete, update, create, each across all host types (spec 4.1).
+	// Hosts: delete, update, create, each across all host types.
 	plans := map[*HostSpec][]HostAction{}
 	for _, spec := range hostSpecs {
 		if r.hostsOn[spec] {
@@ -389,7 +389,7 @@ func (r *backupRun) sync(ctx context.Context) error {
 		}
 	}
 
-	// Reload nginx for refreshed certificates (spec 4.2.1 step 4), then
+	// Reload nginx for refreshed certificates, then
 	// clean up. Both need the backup's hosts as they are now.
 	if r.dry {
 		r.dryCleanup(certPlan, alPlan)
@@ -411,7 +411,7 @@ func (r *backupRun) sync(ctx context.Context) error {
 }
 
 // checkEmptyMaster aborts if the master returns zero objects of a switched-on
-// type while the backup has some (spec 4.6).
+// type while the backup has some.
 func (r *backupRun) checkEmptyMaster(cp CertPlan, backupCerts []npm.Certificate, backupLists []npm.AccessList, backupHosts map[*HostSpec][]npm.Host, ex Excluder) error {
 	if r.s.cfg.AllowEmptyMaster {
 		return nil
@@ -453,7 +453,7 @@ func countNotExcluded(spec *HostSpec, hosts []npm.Host, ex Excluder) int {
 	return n
 }
 
-// syncCertificate creates or refreshes one copy (spec 4.2.1). certMap is
+// syncCertificate creates or refreshes one copy. certMap is
 // updated with the usable copy, if any.
 func (r *backupRun) syncCertificate(ctx context.Context, a CertAction, certMap map[int]int) error {
 	m := a.Master
@@ -689,7 +689,7 @@ func (r *backupRun) readReferences(ctx context.Context) (certRefs, alRefs map[in
 }
 
 // reloadIfNeeded makes NPM reload nginx when certificate files were replaced
-// and no host write in this run already did (spec 4.2.1 step 4).
+// and no host write in this run already did.
 func (r *backupRun) reloadIfNeeded(ctx context.Context, hosts map[*HostSpec][]npm.Host, ex Excluder) error {
 	if len(r.refreshed) == 0 || r.reloaded {
 		return nil
@@ -716,7 +716,7 @@ func (r *backupRun) reloadIfNeeded(ctx context.Context, hosts map[*HostSpec][]np
 }
 
 // cleanupCertificates deletes managed copies that are no longer needed,
-// unless a host on the backup still references them (spec 4.1 step 6).
+// unless a host on the backup still references them.
 func (r *backupRun) cleanupCertificates(ctx context.Context, cp CertPlan, refs map[int]bool) error {
 	for _, cl := range cp.Cleanup {
 		o := ObjectResult{Type: TypeCertificate, Name: cl.Cert.NiceName}
@@ -813,7 +813,7 @@ func (r *backupRun) syncAccessLists(ctx context.Context, plan ALPlan, env HostEn
 
 // cleanupAccessLists deletes access lists that are not on the master,
 // unless a host on the backup still uses them: NPM would silently remove
-// the protection from those hosts (spec 4.1 step 6, 4.4).
+// the protection from those hosts.
 func (r *backupRun) cleanupAccessLists(ctx context.Context, plan ALPlan, refs map[int]bool) error {
 	for _, cl := range plan.Cleanup {
 		o := ObjectResult{Type: TypeAccessList, Name: cl.List.Name}

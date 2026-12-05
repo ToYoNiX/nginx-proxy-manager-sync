@@ -12,7 +12,7 @@ import (
 )
 
 // CheckSameInstance refuses a configuration in which a backup URL resolves
-// to the master URL (spec 4.6): same scheme, port and path, and either the
+// to the master URL: same scheme, port and path, and either the
 // same host name or host names that resolve to a shared address.
 func (c *Config) CheckSameInstance(ctx context.Context, resolver *net.Resolver) error {
 	m, err := endpointOf(ctx, resolver, c.Master.URL)

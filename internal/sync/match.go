@@ -7,7 +7,7 @@ import (
 
 // DomainKey returns the identity of a host's domain set: lower-cased,
 // de-duplicated and sorted, so that two hosts match when their
-// domain_names are equal as sets (spec 4.3).
+// domain_names are equal as sets.
 func DomainKey(domains []string) string {
 	seen := make(map[string]bool, len(domains))
 	out := make([]string, 0, len(domains))
@@ -23,7 +23,7 @@ func DomainKey(domains []string) string {
 	return strings.Join(out, ",")
 }
 
-// Excluder decides which hosts are excluded by excludeDomains (spec 3.2).
+// Excluder decides which hosts are excluded by excludeDomains.
 type Excluder struct {
 	patterns []string
 }

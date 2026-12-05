@@ -13,7 +13,7 @@ import (
 var tagRE = regexp.MustCompile(`\s*\[npm-sync:(\d+)\]\s*$`)
 
 // CertTag returns the nice_name for a backup copy of a master certificate
-// (spec 4.2.2): "<master nice_name> [npm-sync:<master id>]".
+// in the form "<master nice_name> [npm-sync:<master id>]".
 func CertTag(masterNiceName string, masterID int) string {
 	return fmt.Sprintf("%s [npm-sync:%d]", masterNiceName, masterID)
 }
@@ -96,7 +96,7 @@ type CertPlan struct {
 }
 
 // Usable reports whether a backup copy can be referenced by hosts: both
-// files present and not expired (spec 4.2.2).
+// files present and not expired.
 func Usable(c npm.Certificate, now time.Time) bool {
 	if !c.HasFiles() {
 		return false
@@ -116,9 +116,9 @@ func sameExpiry(a, b string) bool {
 	return ta.Equal(tb)
 }
 
-// PlanCertificates plans certificate copies for one backup (spec 4.2).
+// PlanCertificates plans certificate copies for one backup.
 // With enabled false nothing is created, refreshed or deleted, but Usable
-// still maps every existing usable copy (spec 3.1).
+// still maps every existing usable copy.
 func PlanCertificates(master, backup []npm.Certificate, now time.Time, enabled bool) CertPlan {
 	plan := CertPlan{
 		Usable:       map[int]int{},

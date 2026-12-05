@@ -26,13 +26,13 @@ type HostSpec struct {
 	// /{id}/disable.
 	ToggleEnabled bool
 	// Streams are matched by port and protocols and have no domains, so
-	// excludeDomains does not apply (spec 3.2, 4.5).
+	// excludeDomains does not apply.
 	Stream bool
 }
 
 var tlsFields = []string{"ssl_forced", "http2_support", "hsts_enabled", "hsts_subdomains"}
 
-// ProxyHostSpec is the proxy host type (spec 4.3).
+// ProxyHostSpec is the proxy host type.
 var ProxyHostSpec = HostSpec{
 	Kind:    npm.ProxyHosts,
 	Type:    TypeProxyHost,
@@ -46,7 +46,7 @@ var ProxyHostSpec = HostSpec{
 	TLSFields: tlsFields,
 }
 
-// RedirectionHostSpec is the redirection host type (spec 4.5).
+// RedirectionHostSpec is the redirection host type.
 var RedirectionHostSpec = HostSpec{
 	Kind:    npm.RedirectionHosts,
 	Type:    TypeRedirectionHost,
@@ -60,7 +60,7 @@ var RedirectionHostSpec = HostSpec{
 	ToggleEnabled: true,
 }
 
-// DeadHostSpec is the 404 host type (spec 4.5).
+// DeadHostSpec is the 404 host type.
 var DeadHostSpec = HostSpec{
 	Kind:    npm.DeadHosts,
 	Type:    TypeDeadHost,
@@ -73,7 +73,7 @@ var DeadHostSpec = HostSpec{
 	ToggleEnabled: true,
 }
 
-// StreamSpec is the stream type (spec 4.5).
+// StreamSpec is the stream type.
 var StreamSpec = HostSpec{
 	Kind:    npm.Streams,
 	Type:    TypeStream,
@@ -87,15 +87,15 @@ var StreamSpec = HostSpec{
 }
 
 // statusMetaKeys are meta keys NPM writes itself; they are never copied or
-// compared (spec 4.3).
+// compared.
 var statusMetaKeys = map[string]bool{"nginx_online": true, "nginx_err": true}
 
 // locationAutoKeys are location fields NPM fills in itself.
 var locationAutoKeys = map[string]bool{"id": true}
 
 // Key returns the identity used to match a master host with a backup host:
-// the domain set (spec 4.3), or for streams the incoming port with the TCP
-// and UDP flags (spec 4.5).
+// the domain set, or for streams the incoming port with the TCP
+// and UDP flags.
 func (spec *HostSpec) Key(h npm.Host) string {
 	if spec.Stream {
 		return fmt.Sprintf("%d/tcp=%v/udp=%v", npm.IntField(h.Fields, "incoming_port"),
@@ -166,7 +166,7 @@ type HostAction struct {
 	// Toggle is set when enabled must be changed with the enable/disable
 	// endpoints (ToggleEnabled types).
 	Toggle bool
-	// Degraded is set when the host is synced without TLS (spec 4.2.3).
+	// Degraded is set when the host is synced without TLS.
 	Degraded string
 	// Message explains skips, exclusions and errors.
 	Message string
@@ -206,7 +206,7 @@ type HostEnv struct {
 }
 
 // PlanHosts plans one host type for one backup: delete, update or create
-// each host so the backup follows the master (spec 4.3, 4.5). The result is
+// each host so the backup follows the master. The result is
 // in no particular order of operations; the executor runs deletes, then
 // updates, then creates, each across all host types.
 func PlanHosts(spec *HostSpec, master, backup []npm.Host, env HostEnv) []HostAction {
@@ -320,7 +320,7 @@ func keyName(spec *HostSpec) string {
 
 // desiredPayload builds the backup payload for a master host, rewriting
 // certificate and access list IDs. It returns a non-empty skip reason if the
-// host must not be synced (fail closed on access lists, spec 4.3 / 4.4).
+// host must not be synced (fail closed on access lists).
 func desiredPayload(spec *HostSpec, m npm.Host, env HostEnv) (payload map[string]any, degraded, skip string) {
 	payload = pick(spec, m.Fields)
 
@@ -439,7 +439,7 @@ func currentPayload(spec *HostSpec, h npm.Host) map[string]any {
 }
 
 // Equal compares two payloads after normalisation: domain names sorted and
-// lower-cased, meta filtered, NPM-filled location fields removed (spec 4.3).
+// lower-cased, meta filtered, NPM-filled location fields removed.
 func Equal(spec *HostSpec, a, b map[string]any) bool {
 	return canonical(spec, a) == canonical(spec, b)
 }

@@ -10,7 +10,7 @@ import (
 	npmsync "github.com/toyonix/nginx-proxy-manager-sync/internal/sync"
 )
 
-// Metrics renders the Prometheus metrics of spec 7.3 in the text exposition
+// Metrics renders the Prometheus metrics in the text exposition
 // format. It is small enough not to need the Prometheus client library.
 type Metrics struct {
 	mu   sync.Mutex

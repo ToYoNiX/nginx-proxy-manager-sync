@@ -86,7 +86,7 @@ func run() int {
 	metrics := web.NewMetrics()
 	sched.OnResult = metrics.Observe
 
-	// One-shot mode: no schedule and no web server (spec section 5).
+	// One-shot mode: no schedule and no web server.
 	if cfg.Cron == "" && cfg.Web.Port == 0 {
 		if !cfg.RunOnStart {
 			log.Error("nothing to do: cron is empty, runOnStart is false and the web server is disabled")
