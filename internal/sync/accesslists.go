@@ -67,10 +67,14 @@ type ALPlan struct {
 	Cleanup  []ALCleanup
 }
 
+// PasswordsResent is the reason given for updating an access list whose
+// only possible difference is its passwords (spec 4.4).
+const PasswordsResent = "passwords sent again: NPM does not expose them, so a change cannot be detected"
+
 // PlanAccessLists plans access lists for one backup (spec 4.4). passwords
-// maps list name to username to password. With force, every configured
-// password is sent.
-func PlanAccessLists(master, backup []npm.AccessList, passwords map[string]map[string]string, force bool) ALPlan {
+// maps list name to username to password. Every configured password is sent
+// on every run, so a list with users is always updated.
+func PlanAccessLists(master, backup []npm.AccessList, passwords map[string]map[string]string) ALPlan {
 	plan := ALPlan{Problems: map[int]string{}}
 
 	// Master lists by name; a name used more than once is not synced.
@@ -131,14 +135,14 @@ func PlanAccessLists(master, backup []npm.AccessList, passwords map[string]map[s
 			continue
 		}
 
-		a.Payload = alPayload(m, configured, match, force)
+		a.Payload = alPayload(m, configured)
 		switch {
 		case match == nil:
 			a.Op = ALCreate
-		case force && len(m.Items) > 0:
-			a.Op, a.Reason = ALUpdate, "sending every password (forcePasswords)"
-		case !alEqual(m, *match, configured):
+		case !alEqual(m, *match):
 			a.Op = ALUpdate
+		case len(m.Items) > 0:
+			a.Op, a.Reason = ALUpdate, PasswordsResent
 		default:
 			a.Op = ALUnchanged
 		}
@@ -182,17 +186,12 @@ func passwordProblem(m npm.AccessList, configured map[string]string) string {
 	return ""
 }
 
-// alPayload builds the create/update payload. A user's password is sent
-// empty (NPM keeps the current one) when the backup already has the user with
-// the configured password's hint, unless force is set.
-func alPayload(m npm.AccessList, configured map[string]string, backup *npm.AccessList, force bool) map[string]any {
+// alPayload builds the create/update payload, with every user's configured
+// password.
+func alPayload(m npm.AccessList, configured map[string]string) map[string]any {
 	items := make([]any, 0, len(m.Items))
 	for _, it := range m.Items {
-		pw := configured[it.Username]
-		if !force && backup != nil && backupHint(*backup, it.Username) == PasswordHint(pw) {
-			pw = ""
-		}
-		items = append(items, map[string]any{"username": it.Username, "password": pw})
+		items = append(items, map[string]any{"username": it.Username, "password": configured[it.Username]})
 	}
 	clients := make([]any, 0, len(m.Clients))
 	for _, c := range m.Clients {
@@ -207,19 +206,10 @@ func alPayload(m npm.AccessList, configured map[string]string, backup *npm.Acces
 	}
 }
 
-func backupHint(b npm.AccessList, user string) string {
-	for _, it := range b.Items {
-		if it.Username == user {
-			return it.Hint
-		}
-	}
-	return "\x00missing"
-}
-
-// alEqual reports whether the backup list already matches the master: same
-// settings, same client rules in the same order (nginx evaluates them in
-// order), and the same users with the configured passwords' hints.
-func alEqual(m, b npm.AccessList, configured map[string]string) bool {
+// alEqual reports whether the backup list matches the master apart from
+// passwords, which cannot be compared: same settings, same client rules in
+// the same order (nginx evaluates them in order), and the same users.
+func alEqual(m, b npm.AccessList) bool {
 	if m.SatisfyAny != b.SatisfyAny || m.PassAuth != b.PassAuth || len(m.Clients) != len(b.Clients) || len(m.Items) != len(b.Items) {
 		return false
 	}
@@ -229,7 +219,7 @@ func alEqual(m, b npm.AccessList, configured map[string]string) bool {
 		}
 	}
 	for _, it := range m.Items {
-		if backupHint(b, it.Username) != PasswordHint(configured[it.Username]) {
+		if !hasUser(b, it.Username) {
 			return false
 		}
 	}

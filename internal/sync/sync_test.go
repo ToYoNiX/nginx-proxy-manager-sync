@@ -19,7 +19,6 @@ type env struct {
 	t              *testing.T
 	master, backup *npmtest.Fake
 	cfg            *config.Config
-	opts           RunOptions
 }
 
 func newEnv(t *testing.T) *env {
@@ -45,7 +44,7 @@ func (e *env) run() *RunResult {
 		}
 		return c, err
 	}
-	return s.Run(context.Background(), "test", e.opts)
+	return s.Run(context.Background(), "test")
 }
 
 func (e *env) backupHosts() map[string]map[string]any {

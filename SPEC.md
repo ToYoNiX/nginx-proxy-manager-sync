@@ -225,12 +225,9 @@ ACCESSLIST1_USER1_PASSWORD=s3cret        # or ACCESSLIST1_USER1_PASSWORD_FILE=/r
 
 If any user of an access list has no supplied password, that access list is **not** synced and every host that uses it is **skipped**, so it is never exposed on a backup with weaker protection than on the master. This fails closed, and is reported as an error naming the list and user.
 
-**Password hints.** NPM's GET responses replace each user's password with an empty string, but also return a `hint`: the password's first character followed by one `*` for each remaining character (counted in UTF-16 code units, as NPM computes it in JavaScript). This shows the first character and the length. npm-sync computes the same hint from each configured password and uses it in two ways:
+**Password hints.** NPM's GET responses replace each user's password with an empty string, but also return a `hint`: the password's first character followed by one `*` for each remaining character (counted in UTF-16 code units, as NPM computes it in JavaScript). This shows the first character and the length. npm-sync computes the same hint from each configured password and checks it against the master: if the hints differ, the configured password is wrong, for example a typo or a stale value. Its access list is handled like one with a missing password: not synced, hosts skipped, error reported. A matching hint does not prove that the password is right, but it catches most mistakes.
 
-- **Check against the master.** If a configured password's hint differs from the master's hint for that user, the configured password is wrong, for example a typo or a stale value. Its access list is handled like one with a missing password: not synced, hosts skipped, error reported. A matching hint does not prove that the password is right, but it catches most mistakes.
-- **Detect changes on the backup.** On update, NPM keeps a user's existing password when the password field is empty, and removes users that are not sent. npm-sync sends an empty password when the backup already has the user with the configured password's hint, and the configured password otherwise. Unchanged passwords are therefore not rewritten, and an access list is only written, which reloads nginx, when something actually changed.
-
-**Limitation.** A password change that keeps the same first character and the same length cannot be detected. To push such a change, start a run with `forcePasswords`, which sends every configured password. It can be started from the "Sync now (send passwords)" button in the UI, from `POST /api/v1/sync?forcePasswords=true`, or with the `--force-passwords` flag in one-shot mode.
+**Passwords are sent on every run.** A hint cannot show every change: a new password with the same first character and length has the same hint. Since a backup is a failover copy and must not keep an old password unnoticed, npm-sync sends every configured password every time. An access list with at least one user is therefore updated on every run, even when nothing else differs, and reported as `updated` with the reason "passwords sent again". Each such write makes NPM reload nginx on the backup, a small cost at the default schedule. An access list without users (client rules only) is compared and written only when it differs: same `satisfy_any` and `pass_auth`, the same client rules in the same order (nginx evaluates them in order), and the same users.
 
 Users that are in the config but not on the master are ignored, with a warning.
 
@@ -324,7 +321,7 @@ Verified against NPM v2.16.0 (source and running instances). The fake NPM used i
 
 Only one run happens at a time. A trigger while a run is in progress is ignored and reported as such (`409` from the API).
 
-If cron is empty and the web server is disabled (`web.port: 0`), npm-sync runs once and exits with code `0` on success and `1` on failure (one-shot mode, for use from an external scheduler). This needs `runOnStart: true`; with nothing to do, npm-sync exits with code `2`. `--force-passwords` applies only in one-shot mode.
+If cron is empty and the web server is disabled (`web.port: 0`), npm-sync runs once and exits with code `0` on success and `1` on failure (one-shot mode, for use from an external scheduler). This needs `runOnStart: true`; with nothing to do, npm-sync exits with code `2`.
 
 On `SIGINT` or `SIGTERM`, npm-sync stops the web server and the schedule, cancels a run in progress and exits.
 
@@ -415,7 +412,7 @@ Styled like NPM's own interface: it embeds the same Tabler UI kit CSS that NPM u
 
 Pages (client-side, by URL hash):
 
-- **Dashboard**: master and backups with reachability (a `GET /api/` probe, cached for 15 seconds), NPM version, and last run result with counts of changes. Time of the last and next run. "Sync now" button, and "Sync now (send passwords)" for a `forcePasswords` run (4.4).
+- **Dashboard**: master and backups with reachability (a `GET /api/` probe, cached for 15 seconds), NPM version, and last run result with counts of changes. Time of the last and next run. "Sync now" button.
 - **Objects**: per backup, a table of every object from the last run: type, name/domains, last action (created, updated, deleted, unchanged, skipped, excluded, degraded, error) and message, filterable by action and text. Certificates also show expiry date and when they were last copied (the copy's `modified_on`, which NPM updates on every upload). Skips that count as errors are shown in red.
 - **Logs**: the last 1000 log lines, filterable by level, with a clear button.
 
@@ -426,7 +423,7 @@ The page refreshes every 10 seconds, and every 2 seconds while a run is in progr
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/v1/status` | JSON: version, whether a run is in progress, dry run, cron and next run, readiness, reachability of every instance, enabled features per backup, and the last run result per backup and per object. |
-| `POST` | `/api/v1/sync` | Start a run. `202` if started, `409` if one is running. `?forcePasswords=true` sends every access list password (4.4). |
+| `POST` | `/api/v1/sync` | Start a run. `202` if started, `409` if one is running. |
 | `GET` | `/api/v1/logs` | Recent log lines as JSON. `?level=` sets the minimum level. |
 | `POST` | `/api/v1/logs/clear` | Clear the in-memory log buffer. |
 | `GET` | `/healthz` | Process is alive. Always `200`. |
@@ -499,11 +496,11 @@ The planner is pure, with no network access, so the sync logic can be unit-teste
 ### 10.4 Testing
 
 - **Unit, planner:** create/update/delete ordering, domain changes, ID rewriting (certificates, access lists, location access lists), meta filtering, degraded fallback, exclusions, duplicate keys, stream matching, enabled toggling, certificate tags and change detection, access list hints and change detection.
-- **Unit, executor** (`internal/sync`, against two fake NPMs): full runs and idempotence (a second run writes nothing), deletes before creates across host types, safety checks, a copy whose upload failed is never referenced and is refreshed, renewal with nginx reload, cleanup skipping referenced objects, fail-closed access lists, `forcePasswords`, custom certificates including NPM releases that hide the key, dry run, 2FA, old NPM versions, switched-off features.
+- **Unit, executor** (`internal/sync`, against two fake NPMs): full runs and idempotence (a second run writes nothing except access lists with users, 4.4), deletes before creates across host types, safety checks, a copy whose upload failed is never referenced and is refreshed, renewal with nginx reload, cleanup skipping referenced objects, fail-closed access lists, passwords sent on every run including changes the hint misses, custom certificates including NPM releases that hide the key, dry run, 2FA, old NPM versions, switched-off features.
 - **Client:** retries and which errors are retried, `404` on a retried `DELETE` counted as success, a retried create that finds the object already exists, 401 re-login, the `requires_2fa` login response, certificate download and upload.
 - **Config:** defaults, YAML, environment overrides and `_FILE`, validation errors, masking for `--print-config`, same-instance detection.
 - **Web:** basic auth, sync trigger and `409`, cross-site rejection, readiness rules, logs, static files, metrics.
-- **Integration:** `test/integration/run.sh` starts two real NPM instances with docker compose, seeds the master (a Let's Encrypt-style certificate registered with `seed-letsencrypt-cert.sh`, a custom certificate, an access list and every host type), runs npm-sync, and checks that planning again finds nothing to do, that the backup serves the custom certificate, and that a renewal is copied.
+- **Integration:** `test/integration/run.sh` starts two real NPM instances with docker compose, seeds the master (a Let's Encrypt-style certificate registered with `seed-letsencrypt-cert.sh`, a custom certificate, an access list and every host type), runs npm-sync, and checks that planning again finds nothing to do apart from sending access list passwords again, that the backup serves the custom certificate, and that a renewal is copied.
 
 ### 10.5 Conventions
 
@@ -520,7 +517,7 @@ The planner is pure, with no network access, so the sync logic can be unit-teste
 | Sync model | Strict one-way follow, like adguardhome-sync. |
 | Certificates | Copied from the master. Backups never issue certificates and need no DNS tokens. |
 | Custom certificates | Copied from the files NPM returns in its certificate list, up to NPM v2.16.0. After that, existing copies are kept and new ones fall back to no TLS (4.2.3). |
-| Access list passwords | Supplied in npm-sync's config, YAML / env / `_FILE`, like adguardhome-sync's credentials. Checked against the master's hint and changes detected with the backup's hint; `forcePasswords` for changes the hint misses (4.4). |
+| Access list passwords | Supplied in npm-sync's config, YAML / env / `_FILE`, like adguardhome-sync's credentials. Checked against the master's hint, and sent on every run, since a change cannot always be detected (4.4). |
 | Hosts whose access list can't be synced | Skipped, never synced without protection (fail closed) (3.1, 4.3). |
 | Host write ordering | Delete, update, create, each across all host types (4.1). |
 | Delete limit | `maxDeletes` default `10` (4.6). |
@@ -537,7 +534,6 @@ The planner is pure, with no network access, so the sync logic can be unit-teste
 
 - **Custom certificates after NPM v2.16.0.** Releases that no longer return private keys in the certificate list cannot have new custom certificates copied (4.2.3), and the download endpoint refuses custom certificates. NPM still writes the files to `/data/custom_ssl/npm-<id>/` (`fullchain.pem`, `privkey.pem`) on the master.
 - **Time zones.** The master and backups must run with the same `TZ` (4.2.2).
-- **Access list passwords.** A change that keeps the first character and the length is only pushed with `forcePasswords` (4.4).
 - **Same-instance check.** Two NPM instances reached by different names through one reverse proxy on the same address and port look like the same instance (4.6).
 - **Empty master check per type.** Deleting the last host of a type on the master on purpose needs one run with `allowEmptyMaster: true` (4.6).
 - **Two-factor authentication.** Not supported for the NPM users npm-sync logs in with (4.7).

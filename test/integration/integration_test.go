@@ -80,7 +80,7 @@ func runSync(t *testing.T) *npmsync.RunResult {
 	cfg.ExcludeDomains = []string{"*.lab.example.com"}
 	cfg.AccessListPasswords = map[string]map[string]string{"Admin panels": {"alice": "s3cret"}}
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	return npmsync.New(&cfg, log).Run(context.Background(), "integration", npmsync.RunOptions{})
+	return npmsync.New(&cfg, log).Run(context.Background(), "integration")
 }
 
 func TestBackupMatchesMaster(t *testing.T) {
@@ -156,10 +156,12 @@ func TestBackupMatchesMaster(t *testing.T) {
 	npm.WipeFiles(backupCerts)
 	masterLists, _ := m.AccessLists(ctx)
 	backupLists, _ := b.AccessLists(ctx)
-	alPlan := npmsync.PlanAccessLists(masterLists, backupLists, map[string]map[string]string{"Admin panels": {"alice": "s3cret"}}, false)
+	alPlan := npmsync.PlanAccessLists(masterLists, backupLists, map[string]map[string]string{"Admin panels": {"alice": "s3cret"}})
 	alMap := map[int]int{}
 	for _, a := range alPlan.Actions {
-		if a.Op != npmsync.ALUnchanged {
+		// A list with users is updated on every run to send its passwords
+		// again; anything else would be a real difference.
+		if a.Op != npmsync.ALUpdate || a.Reason != npmsync.PasswordsResent {
 			t.Errorf("access list %s: %v %s", a.Master.Name, a.Op, a.Reason)
 		}
 		alMap[a.Master.ID] = a.BackupID

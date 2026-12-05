@@ -21,16 +21,16 @@ type fakeSched struct {
 	mu       sync.Mutex
 	running  bool
 	last     *npmsync.RunResult
-	triggers []npmsync.RunOptions
+	triggers []string
 }
 
-func (f *fakeSched) Trigger(_ string, o npmsync.RunOptions) bool {
+func (f *fakeSched) Trigger(trigger string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.running {
 		return false
 	}
-	f.triggers = append(f.triggers, o)
+	f.triggers = append(f.triggers, trigger)
 	return true
 }
 func (f *fakeSched) Running() bool            { return f.running }
@@ -102,10 +102,10 @@ func TestBasicAuth(t *testing.T) {
 
 func TestSyncEndpoint(t *testing.T) {
 	srv, sched, _, _ := newServer(t, nil)
-	if resp, _ := do(t, "POST", srv.URL+"/api/v1/sync?forcePasswords=true", nil); resp.StatusCode != http.StatusAccepted {
+	if resp, _ := do(t, "POST", srv.URL+"/api/v1/sync", nil); resp.StatusCode != http.StatusAccepted {
 		t.Fatalf("status = %d", resp.StatusCode)
 	}
-	if len(sched.triggers) != 1 || !sched.triggers[0].ForcePasswords {
+	if len(sched.triggers) != 1 || sched.triggers[0] != "manual" {
 		t.Fatalf("triggers = %+v", sched.triggers)
 	}
 	sched.running = true
