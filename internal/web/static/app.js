@@ -93,7 +93,6 @@ function renderDashboard() {
 		const ok = last.backups && last.backups.length && last.backups.every(backupSucceeded) && !last.error;
 		const parts = [fmtAgo(last.finished), " ", badge(ok ? "success" : "failed", ok ? "green" : "red")];
 		if (last.dryRun) parts.push(" ", badge("dry run", "yellow"));
-		if (last.forcePasswords) parts.push(" ", badge("passwords sent", "azure"));
 		$("last-run").replaceChildren(...parts);
 		$("last-run-detail").textContent = `${fmtTime(last.finished)} · trigger: ${last.trigger} · took ${duration(last.started, last.finished)}` +
 			(last.error ? ` · ${last.error}` : "");
@@ -103,7 +102,7 @@ function renderDashboard() {
 	}
 	$("next-run").textContent = s.nextRun ? fmtAgo(s.nextRun) : "not scheduled";
 	$("schedule").textContent = s.nextRun ? `${fmtTime(s.nextRun)} · cron "${s.cron}"` : "cron is empty; runs start from here or the API";
-	$("sync-now").disabled = $("sync-force").disabled = s.running;
+	$("sync-now").disabled = s.running;
 
 	const byURL = {};
 	for (const b of (last && last.backups) || []) byURL[b.url] = b;
@@ -140,10 +139,10 @@ function renderDashboard() {
 	$("instances").replaceChildren(...rows);
 }
 
-async function triggerSync(force) {
+async function triggerSync() {
 	showError("");
 	try {
-		const r = await api(`/api/v1/sync${force ? "?forcePasswords=true" : ""}`, { method: "POST" });
+		const r = await api("/api/v1/sync", { method: "POST" });
 		if (r.status === 409) showError("A run is already in progress.");
 	} catch (e) {
 		showError(`Could not start a run: ${e.message}`);
@@ -238,8 +237,7 @@ function route() {
 	refresh();
 }
 
-$("sync-now").addEventListener("click", () => triggerSync(false));
-$("sync-force").addEventListener("click", () => triggerSync(true));
+$("sync-now").addEventListener("click", triggerSync);
 $("log-clear").addEventListener("click", clearLogs);
 $("log-level").addEventListener("change", renderLogs);
 for (const id of ["obj-backup", "obj-action"]) $(id).addEventListener("change", renderObjects);

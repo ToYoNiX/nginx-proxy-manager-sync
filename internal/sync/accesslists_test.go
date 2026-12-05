@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -54,6 +55,7 @@ func TestPlanAccessLists(t *testing.T) {
 		"new":      {"alice": "s3cret"},
 		"same":     {"alice": "s3cret"},
 		"changed":  {"alice": "longer-secret", "bob": "pw"},
+		"newuser":  {"alice": "s3cret", "dave": "d4ve"},
 		"missing":  {"alice": "s3cret"},
 		"wrong":    {"alice": "x3cret!"},
 		"clients":  {},
@@ -63,24 +65,28 @@ func TestPlanAccessLists(t *testing.T) {
 		al(1, "new", "alice", "s*****"),
 		al(2, "same", "alice", "s*****"),
 		al(3, "changed", "alice", "l************", "bob", "p*"),
+		al(8, "newuser", "alice", "s*****", "dave", "d***"),
 		al(4, "missing", "alice", "s*****", "carol", "c***"),
 		al(5, "wrong", "alice", "s*****"),
 		al(6, "clients"),
 		al(7, "ignoreme"),
 	}
-	master[5].Clients = []npm.AccessListClient{{Address: "10.0.0.0/8", Directive: "allow"}, {Address: "all", Directive: "deny"}}
+	master[6].Clients = []npm.AccessListClient{{Address: "10.0.0.0/8", Directive: "allow"}, {Address: "all", Directive: "deny"}}
 	backup := []npm.AccessList{
 		al(12, "same", "alice", "s*****"),
 		al(13, "changed", "alice", "s*****", "bob", "p*"),
+		al(18, "newuser", "alice", "s*****"),
 		al(16, "clients"),
 		al(17, "ignoreme"),
 		al(30, "not on master"),
 		al(31, "same"), // duplicate on the backup
 	}
-	backup[2].Clients = []npm.AccessListClient{{Address: "all", Directive: "deny"}, {Address: "10.0.0.0/8", Directive: "allow"}}
+	backup[3].Clients = []npm.AccessListClient{{Address: "all", Directive: "deny"}, {Address: "10.0.0.0/8", Directive: "allow"}}
 
-	plan := PlanAccessLists(master, backup, pw, false)
-	want := map[string]ALOp{"new": ALCreate, "same": ALUnchanged, "changed": ALUpdate, "missing": ALSkip, "wrong": ALSkip, "clients": ALUpdate, "ignoreme": ALUnchanged}
+	plan := PlanAccessLists(master, backup, pw)
+	// A list with users is always updated: NPM does not expose passwords, so
+	// a change cannot be ruled out.
+	want := map[string]ALOp{"new": ALCreate, "same": ALUpdate, "changed": ALUpdate, "newuser": ALUpdate, "missing": ALSkip, "wrong": ALSkip, "clients": ALUpdate, "ignoreme": ALUnchanged}
 	got := alOps(plan)
 	for k, v := range want {
 		if got[k] != v {
@@ -93,13 +99,23 @@ func TestPlanAccessLists(t *testing.T) {
 			if items(a)["alice"] != "s3cret" {
 				t.Error("a new list gets every password")
 			}
+		case "same":
+			// Nothing visible differs: the passwords are sent anyway.
+			if items(a)["alice"] != "s3cret" || a.Reason != PasswordsResent || a.BackupID != 12 {
+				t.Errorf("same: %+v", a)
+			}
 		case "changed":
-			// alice's hint changed: send it; bob's matches: keep it.
-			if it := items(a); it["alice"] != "longer-secret" || it["bob"] != "" {
+			// Every password is sent, whether its hint changed or not.
+			if it := items(a); it["alice"] != "longer-secret" || it["bob"] != "pw" {
 				t.Errorf("changed items = %v", it)
 			}
-			if a.BackupID != 13 {
-				t.Errorf("backup ID = %d", a.BackupID)
+			if a.BackupID != 13 || a.Reason != PasswordsResent {
+				t.Errorf("changed: backup ID = %d, reason = %q", a.BackupID, a.Reason)
+			}
+		case "newuser":
+			// A user missing on the backup is a real difference.
+			if it := items(a); it["alice"] != "s3cret" || it["dave"] != "d4ve" || a.Reason != "" {
+				t.Errorf("newuser: items = %v, reason = %q", it, a.Reason)
 			}
 		case "missing":
 			if !strings.Contains(a.Reason, `"carol"`) || plan.Problems[4] == "" {
@@ -121,22 +137,12 @@ func TestPlanAccessLists(t *testing.T) {
 	if len(cleanup) != 2 || cleanup[0] != 30 || cleanup[1] != 31 {
 		t.Errorf("cleanup = %v, want [30 31]", cleanup)
 	}
-
-	// forcePasswords sends every password.
-	plan = PlanAccessLists(master, backup, pw, true)
-	for _, a := range plan.Actions {
-		if a.Master.Name == "same" {
-			if a.Op != ALUpdate || items(a)["alice"] != "s3cret" {
-				t.Errorf("force: %+v", a)
-			}
-		}
-	}
 }
 
 func TestPlanAccessListsDuplicateMasterNames(t *testing.T) {
 	master := []npm.AccessList{al(1, "dup"), al(2, "dup"), al(3, "ok")}
 	backup := []npm.AccessList{al(10, "dup")}
-	plan := PlanAccessLists(master, backup, nil, false)
+	plan := PlanAccessLists(master, backup, nil)
 	if len(plan.Errors) != 1 || plan.Problems[1] == "" || plan.Problems[2] == "" {
 		t.Fatalf("duplicate master names: errors=%v problems=%v", plan.Errors, plan.Problems)
 	}
@@ -184,10 +190,14 @@ func TestRunAccessLists(t *testing.T) {
 		t.Fatalf("location access list not rewritten: %v", loc)
 	}
 
-	// Nothing changed: nothing is written.
-	e.run()
-	if w := e.backup.Writes(); len(w) != 0 {
+	// Nothing changed: only the access list is written, to send its
+	// passwords again. Hosts are left alone.
+	res = e.run()
+	if w := e.backup.Writes(); len(w) != 1 || w[0] != fmt.Sprintf("PUT /api/nginx/access-lists/%d", copyID) {
 		t.Fatalf("second run wrote %v", w)
+	}
+	if o := objects(res)["access list:Admin panels"]; o.Action != ActionUpdated || o.Message != PasswordsResent {
+		t.Fatalf("second run: %+v", o)
 	}
 
 	// A password change with a different length is detected by the hint.
@@ -200,19 +210,14 @@ func TestRunAccessLists(t *testing.T) {
 		t.Fatalf("password not updated: %+v", l)
 	}
 
-	// Same first character and length: not detectable, until forced.
+	// Same first character and length, so the same hint: still sent.
 	e.cfg.AccessListPasswords["Admin panels"]["alice"] = "n3w-secreT"
 	for _, l := range e.master.AccessLists {
 		l.Users[0][1] = "n3w-secreT"
 	}
 	e.run()
-	if l, _ := e.backup.AccessList(copyID); l.Users[0][1] != "n3w-secret" {
-		t.Fatal("expected the limitation: same hint is not detected")
-	}
-	e.opts.ForcePasswords = true
-	e.run()
 	if l, _ := e.backup.AccessList(copyID); l.Users[0][1] != "n3w-secreT" {
-		t.Fatal("forcePasswords should send the password")
+		t.Fatal("a password change with the same hint must reach the backup")
 	}
 }
 

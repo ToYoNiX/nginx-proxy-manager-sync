@@ -14,7 +14,7 @@ import (
 )
 
 // RunFunc performs one sync run.
-type RunFunc func(ctx context.Context, trigger string, opts npmsync.RunOptions) *npmsync.RunResult
+type RunFunc func(ctx context.Context, trigger string) *npmsync.RunResult
 
 // Scheduler serialises runs and keeps the last result.
 type Scheduler struct {
@@ -49,7 +49,7 @@ func (s *Scheduler) Start(ctx context.Context) error {
 		return nil
 	}
 	s.cron = cron.New(cron.WithParser(cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow | cron.Descriptor)))
-	id, err := s.cron.AddFunc(s.spec, func() { s.Trigger("cron", npmsync.RunOptions{}) })
+	id, err := s.cron.AddFunc(s.spec, func() { s.Trigger("cron") })
 	if err != nil {
 		return err
 	}
@@ -61,23 +61,23 @@ func (s *Scheduler) Start(ctx context.Context) error {
 
 // Trigger starts a run in the background. It returns false, and starts
 // nothing, if a run is already in progress.
-func (s *Scheduler) Trigger(trigger string, opts npmsync.RunOptions) bool {
+func (s *Scheduler) Trigger(trigger string) bool {
 	if !s.begin(trigger) {
 		return false
 	}
 	s.wg.Go(func() {
-		s.execute(s.ctx, trigger, opts)
+		s.execute(s.ctx, trigger)
 	})
 	return true
 }
 
 // RunNow runs synchronously and returns the result, or nil if a run is
 // already in progress.
-func (s *Scheduler) RunNow(ctx context.Context, trigger string, opts npmsync.RunOptions) *npmsync.RunResult {
+func (s *Scheduler) RunNow(ctx context.Context, trigger string) *npmsync.RunResult {
 	if !s.begin(trigger) {
 		return nil
 	}
-	return s.execute(ctx, trigger, opts)
+	return s.execute(ctx, trigger)
 }
 
 func (s *Scheduler) begin(trigger string) bool {
@@ -91,11 +91,11 @@ func (s *Scheduler) begin(trigger string) bool {
 	return true
 }
 
-func (s *Scheduler) execute(ctx context.Context, trigger string, opts npmsync.RunOptions) *npmsync.RunResult {
+func (s *Scheduler) execute(ctx context.Context, trigger string) *npmsync.RunResult {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	res := s.run(ctx, trigger, opts)
+	res := s.run(ctx, trigger)
 	s.mu.Lock()
 	s.running = false
 	s.last = res

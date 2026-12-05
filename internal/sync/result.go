@@ -85,15 +85,14 @@ func (b *BackupResult) Count(a Action) int {
 
 // RunResult is the outcome of one run.
 type RunResult struct {
-	Trigger        string          `json:"trigger"`
-	DryRun         bool            `json:"dryRun"`
-	ForcePasswords bool            `json:"forcePasswords,omitempty"`
-	Started        time.Time       `json:"started"`
-	Finished       time.Time       `json:"finished"`
-	MasterURL      string          `json:"masterUrl"`
-	MasterVersion  string          `json:"masterVersion,omitempty"`
-	Error          string          `json:"error,omitempty"`
-	Backups        []*BackupResult `json:"backups"`
+	Trigger       string          `json:"trigger"`
+	DryRun        bool            `json:"dryRun"`
+	Started       time.Time       `json:"started"`
+	Finished      time.Time       `json:"finished"`
+	MasterURL     string          `json:"masterUrl"`
+	MasterVersion string          `json:"masterVersion,omitempty"`
+	Error         string          `json:"error,omitempty"`
+	Backups       []*BackupResult `json:"backups"`
 }
 
 // Succeeded reports whether every backup succeeded.

@@ -27,7 +27,7 @@ var staticFS embed.FS
 
 // Scheduler is what the server needs from the scheduler.
 type Scheduler interface {
-	Trigger(trigger string, opts npmsync.RunOptions) bool
+	Trigger(trigger string) bool
 	Running() bool
 	Last() *npmsync.RunResult
 	Next() time.Time
@@ -203,13 +203,12 @@ func (s *Server) probe(ctx context.Context) []InstanceStatus {
 }
 
 func (s *Server) sync(w http.ResponseWriter, r *http.Request) {
-	opts := npmsync.RunOptions{ForcePasswords: r.URL.Query().Get("forcePasswords") == "true"}
-	if !s.sched.Trigger("manual", opts) {
+	if !s.sched.Trigger("manual") {
 		writeJSON(w, http.StatusConflict, map[string]any{"started": false, "message": "a run is already in progress"})
 		return
 	}
-	s.log.Info("sync started from the web UI or API", "forcePasswords", opts.ForcePasswords, "remote", r.RemoteAddr)
-	writeJSON(w, http.StatusAccepted, map[string]any{"started": true, "forcePasswords": opts.ForcePasswords})
+	s.log.Info("sync started from the web UI or API", "remote", r.RemoteAddr)
+	writeJSON(w, http.StatusAccepted, map[string]any{"started": true})
 }
 
 func (s *Server) logsGet(w http.ResponseWriter, r *http.Request) {

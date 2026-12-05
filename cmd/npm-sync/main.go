@@ -34,7 +34,6 @@ func run() int {
 		configPath  = flag.String("config", "", "path to the config file (default $NPM_SYNC_CONFIG or "+config.DefaultPath+")")
 		printConfig = flag.Bool("print-config", false, "print the effective configuration with passwords masked, then exit")
 		showVersion = flag.Bool("version", false, "print the version and exit")
-		forcePw     = flag.Bool("force-passwords", false, "one-shot mode: send every configured access list password")
 	)
 	flag.Parse()
 
@@ -94,14 +93,11 @@ func run() int {
 			return 2
 		}
 		log.Info("one-shot mode: running once, then exiting")
-		res := sched.RunNow(ctx, "one-shot", npmsync.RunOptions{ForcePasswords: *forcePw})
+		res := sched.RunNow(ctx, "one-shot")
 		if res == nil || !res.Succeeded() {
 			return 1
 		}
 		return 0
-	}
-	if *forcePw {
-		log.Warn("--force-passwords only applies in one-shot mode; use the \"Sync now (send passwords)\" button or POST /api/v1/sync?forcePasswords=true")
 	}
 
 	if err := sched.Start(ctx); err != nil {
@@ -135,7 +131,7 @@ func run() int {
 	}
 
 	if cfg.RunOnStart {
-		sched.Trigger("start", npmsync.RunOptions{})
+		sched.Trigger("start")
 	}
 
 	<-ctx.Done()

@@ -124,7 +124,7 @@ ACCESSLIST1_USER2_PASSWORD=hunter2
 
 It **fails closed**: if a user has no configured password, or the password is clearly wrong, that access list is not synced and every host that uses it is skipped and reported as an error. A host is never synced with weaker protection than on the master.
 
-NPM shows a *hint* for each password (its first character and its length). npm-sync uses it to catch typos in the configured passwords and to detect password changes, so unchanged passwords are not rewritten. A change that keeps the same first character and length cannot be detected: push it with **Sync now (send passwords)** in the UI, `POST /api/v1/sync?forcePasswords=true`, or `--force-passwords` in one-shot mode.
+NPM shows a *hint* for each password (its first character and its length). npm-sync uses it to catch typos in the configured passwords. The hint cannot reveal every change (a new password with the same first character and length looks the same), so every configured password is sent on every run: access lists with users show as `updated` each time, and the backup always has the current passwords.
 
 Access lists are matched by name. If two lists on the master share a name, neither is synced.
 
@@ -183,7 +183,7 @@ docker run --rm -v ./config.yaml:/config/config.yaml:ro -e CRON= -e WEB_PORT=0 g
 
 npm-sync serves a small web UI on port `8080` (`web.port`; `0` turns it off), styled like NPM's own interface, with light and dark mode:
 
-- **Dashboard**: master and backups with reachability, NPM version and last result; last and next run; **Sync now** and **Sync now (send passwords)**.
+- **Dashboard**: master and backups with reachability, NPM version and last result; last and next run; **Sync now**.
 - **Objects**: every synced object per backup with its last action (created, updated, deleted, unchanged, skipped, excluded, degraded, error) and why; certificates also show their expiry and when they were last copied.
 - **Logs**: the last 1000 log lines, filterable by level.
 
@@ -192,7 +192,7 @@ The same data is available over HTTP, for automation:
 | Method | Path | |
 |---|---|---|
 | `GET` | `/api/v1/status` | Last run result per backup and per object, reachability, next run (JSON). |
-| `POST` | `/api/v1/sync` | Start a run: `202`, or `409` if one is running. `?forcePasswords=true` sends every access list password. |
+| `POST` | `/api/v1/sync` | Start a run: `202`, or `409` if one is running. |
 | `GET` | `/api/v1/logs?level=info` | Recent log lines (JSON). |
 | `POST` | `/api/v1/logs/clear` | Clear the log buffer. |
 | `GET` | `/healthz` | `200` while the process is alive. |

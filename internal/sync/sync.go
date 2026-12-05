@@ -41,13 +41,6 @@ func New(cfg *config.Config, log *slog.Logger) *Syncer {
 // hostSpecs are the synced host types, in pass order.
 var hostSpecs = []*HostSpec{&ProxyHostSpec, &RedirectionHostSpec, &DeadHostSpec, &StreamSpec}
 
-// RunOptions changes one run.
-type RunOptions struct {
-	// ForcePasswords sends every configured access list password, for
-	// changes the password hint cannot detect (spec 4.4).
-	ForcePasswords bool
-}
-
 type masterState struct {
 	version      npm.Version
 	certsAllowed bool
@@ -60,15 +53,15 @@ type masterState struct {
 }
 
 // Run performs one sync run.
-func (s *Syncer) Run(ctx context.Context, trigger string, opts RunOptions) *RunResult {
-	res := &RunResult{Trigger: trigger, DryRun: s.cfg.DryRun, ForcePasswords: opts.ForcePasswords, Started: s.Now(), MasterURL: s.cfg.Master.URL}
+func (s *Syncer) Run(ctx context.Context, trigger string) *RunResult {
+	res := &RunResult{Trigger: trigger, DryRun: s.cfg.DryRun, Started: s.Now(), MasterURL: s.cfg.Master.URL}
 	defer func() { res.Finished = s.Now() }()
 
 	log := s.log.With("run", trigger)
 	if s.cfg.DryRun {
 		log.Info("dry run: nothing will be written")
 	}
-	log.Info("sync run started", "master", s.cfg.Master.URL, "backups", len(s.cfg.Backups), "forcePasswords", opts.ForcePasswords)
+	log.Info("sync run started", "master", s.cfg.Master.URL, "backups", len(s.cfg.Backups))
 
 	ms, err := s.readMaster(ctx)
 	if ms != nil {
@@ -91,7 +84,7 @@ func (s *Syncer) Run(ctx context.Context, trigger string, opts RunOptions) *RunR
 			res.Backups = append(res.Backups, &BackupResult{URL: s.cfg.Backups[i].URL, Aborted: true, Error: "run cancelled"})
 			continue
 		}
-		br := s.syncBackup(ctx, i, ms, opts)
+		br := s.syncBackup(ctx, i, ms)
 		res.Backups = append(res.Backups, br)
 	}
 
@@ -177,7 +170,6 @@ type backupRun struct {
 	certsOn bool
 	alOn    bool
 	hostsOn map[*HostSpec]bool
-	opts    RunOptions
 
 	// reloaded is set once a host write has made NPM reload nginx.
 	reloaded bool
@@ -187,11 +179,11 @@ type backupRun struct {
 
 var errStopped = errors.New("stopped after an error because continueOnError is false")
 
-func (s *Syncer) syncBackup(ctx context.Context, i int, ms *masterState, opts RunOptions) *BackupResult {
+func (s *Syncer) syncBackup(ctx context.Context, i int, ms *masterState) *BackupResult {
 	b := s.cfg.Backups[i]
 	res := &BackupResult{URL: b.URL, Started: s.Now()}
 	defer func() { res.Finished = s.Now() }()
-	run := &backupRun{s: s, i: i, ms: ms, res: res, dry: s.cfg.DryRun, refreshed: map[int]bool{}, opts: opts,
+	run := &backupRun{s: s, i: i, ms: ms, res: res, dry: s.cfg.DryRun, refreshed: map[int]bool{},
 		log: s.log.With("backup", b.URL), hostsOn: map[*HostSpec]bool{}}
 
 	if err := run.sync(ctx); err != nil {
@@ -312,7 +304,7 @@ func (r *backupRun) sync(ctx context.Context) error {
 
 	var alPlan ALPlan
 	if r.alOn {
-		alPlan = PlanAccessLists(r.ms.accessLists, backupLists, cfg.AccessListPasswords, r.opts.ForcePasswords)
+		alPlan = PlanAccessLists(r.ms.accessLists, backupLists, cfg.AccessListPasswords)
 	}
 
 	env := HostEnv{
